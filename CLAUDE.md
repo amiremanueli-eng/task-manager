@@ -239,8 +239,8 @@ Milestones 3 and 4, and the Docker path in Milestone 8.
 | #   | Milestone                         | Status     |
 | --- | --------------------------------- | ---------- |
 | 1   | Project initialization            | ✅ Done    |
-| 2   | Git repository, branching model   | 🟡 Current |
-| 3   | React frontend                    | ⬜ Planned |
+| 2   | Git repository, branching model   | ✅ Done    |
+| 3   | React frontend                    | ⬜ Next    |
 | 4   | Express backend                   | ⬜ Planned |
 | 5   | Connect frontend and backend      | ⬜ Planned |
 | 6   | Task CRUD                         | ⬜ Planned |
@@ -259,8 +259,9 @@ explicit approval.
 
 ## 8. Current TODOs
 
-- [ ] Milestone 2, remaining: set the repository-local Git identity from the authenticated GitHub
-      account, make the initial commit, create the GitHub remote, and push `main`.
+- [ ] **From Milestone 3 onward, never commit directly to `main`.** The two commits currently on
+      `main` are the repository bootstrap, which cannot be branched off nothing. Every subsequent
+      change starts with `git switch -c <type>/<description>` and merges through a pull request.
 - [ ] `.env.example` is **deliberately deferred to Milestone 4**. No code reads an environment
       variable yet, and a template listing variables nothing consumes is documentation that is
       wrong on the day it is written. It arrives with `PORT` when the server does.
@@ -281,3 +282,8 @@ explicit approval.
 - Docker: **not installed** as of 2026-08-01.
 - `gh` was installed mid-session, so an already-open shell may have a stale `PATH`. Full path:
   `C:\Program Files\GitHub CLI\gh.exe`.
+- Remote: https://github.com/amiremanueli-eng/task-manager — public, default branch `main`.
+  Authenticated as `amiremanueli-eng` with scopes `gist`, `read:org`, `repo`, `workflow`. The
+  `workflow` scope is required to push `.github/workflows/` files in Milestone 9.
+- Commit identity is repository-local: `Amir Emanueli
+<280361054+amiremanueli-eng@users.noreply.github.com>`.

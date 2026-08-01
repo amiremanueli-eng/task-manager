@@ -6,9 +6,11 @@ containerisation, and CI/CD.
 
 The business logic is intentionally simple. The engineering around it is not.
 
+**Repository:** https://github.com/amiremanueli-eng/task-manager
+
 ## Status
 
-**Milestone 1 of 13 complete — project initialization.**
+**Milestone 2 of 13 complete — Git repository and branching model.**
 There is no application code yet; see the [roadmap](#roadmap) below.
 
 ## Planned features
@@ -69,8 +71,8 @@ npm --version
 ## Getting started
 
 ```bash
-git clone <repository-url>
-cd TaskManager
+git clone https://github.com/amiremanueli-eng/task-manager.git
+cd task-manager
 npm install
 ```
 
@@ -117,7 +119,7 @@ Scope is optional: `client`, `server`, `deps`, `docker`.
 ## Roadmap
 
 - [x] 1. Project initialization
-- [ ] 2. Git repository and branching model
+- [x] 2. Git repository and branching model
 - [ ] 3. React frontend
 - [ ] 4. Express backend
 - [ ] 5. Connect frontend and backend
