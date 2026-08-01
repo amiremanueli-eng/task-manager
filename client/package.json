@@ -1,0 +1,7 @@
+{
+  "name": "@taskmanager/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "React frontend for the task manager. Implemented in Milestone 3."
+}

@@ -1,0 +1,16 @@
+# https://editorconfig.org
+# Editor-level defaults. Applied by most IDEs natively, so whitespace stays
+# consistent even before Prettier runs.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+# Markdown uses two trailing spaces as a hard line break.
+trim_trailing_whitespace = false

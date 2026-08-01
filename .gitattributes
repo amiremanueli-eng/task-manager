@@ -1,0 +1,14 @@
+# Normalise line endings to LF inside the repository.
+# Without this, committing from Windows stores CRLF, and the Linux containers
+# we build in Milestone 8 see files that differ from what CI checked.
+* text=auto eol=lf
+
+# Binary files must never be line-ending converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
