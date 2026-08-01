@@ -391,6 +391,45 @@ explicit approval.
 - [ ] Milestone 10: add `CONTRIBUTING.md` and a pull request template. The branching and commit
       rules in §5 are the source material for both.
 
+### Deferred findings from the Milestone 3 review
+
+Raised during the review of PR #1, triaged as "not now" rather than "not real". Each has a
+milestone where it stops being theoretical.
+
+- [ ] **Milestone 8 — `crypto.randomUUID()` needs a secure context.** `client/src/lib/tasks.js`
+      calls it to mint task ids. It is only defined over HTTPS or on localhost, so it is fine
+      today and throws a `TypeError` the moment the app is served over plain HTTP — `vite --host`
+      to test on a phone, or an HTTP container deployment. The failure surfaces as the Add button
+      silently doing nothing. Milestone 5 dissolves this by giving the server ownership of ids, so
+      the only question is whether the window until then needs a guard.
+- [ ] **Milestone 5 — `createdAt` is written but never read.** Set in `createTask` and on every
+      seed task, then used nowhere. Meanwhile `handleAdd` prepends, so on-screen order is
+      insertion order, not creation order. When the server starts returning lists — very likely
+      oldest-first — the ordering will silently flip. Either sort by it or drop the field.
+
+The four below are accessibility, for Milestone 7 or 13. All four are invisible to
+`eslint-plugin-jsx-a11y`, which only sees what is declared in the source.
+
+- [ ] **Per-row `Edit` and `Delete` buttons carry no task context.** A screen reader user hears
+      "Edit, Delete, Edit, Delete" with no way to tell the rows apart. The rule that checks for
+      accessible names passes, because the buttons do have text — this is precisely the class of
+      defect that needs a human or a browser rather than a linter. `aria-label` fixes it.
+- [ ] **Focus is dropped after delete, save, and cancel.** The focused button unmounts and focus
+      falls back to `<body>`, sending a keyboard user to the top of the document. Delete is the
+      worst case, since there is nothing left to return focus to.
+- [ ] **The remaining-count is never announced.** It updates on every toggle, but without
+      `aria-live` a screen reader user gets no confirmation that checking the box did anything.
+- [ ] **Colour contrast is unverified — not verified-good.** `.chip--active` is white on
+      `#2563eb`, and `--text-muted` carries 13px footer text. Both are plausibly near the 4.5:1
+      AA line, and neither has been measured.
+
+Also deferred, and deliberately not written up above because none has a scheduled trigger:
+`.select()` on opening an edit makes the first keystroke replace the whole title; an in-progress
+edit is destroyed without warning if the row stops matching the filter; the `comment:overrides`
+key in `package.json` duplicates ADR-012 and can drift; a few hardcoded colours bypass the
+`:root` tokens; the `useMemo` in `App.jsx` is ceremony at this list size; titles have no maximum
+length; and deleting a task has no confirmation or undo.
+
 ---
 
 ## 9. Environment notes
