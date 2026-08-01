@@ -13,15 +13,30 @@
     "server"
   ],
   "scripts": {
-    "lint": "eslint .",
+    "dev": "npm run dev --workspace @taskmanager/client",
+    "build": "npm run build --workspace @taskmanager/client",
+    "preview": "npm run preview --workspace @taskmanager/client",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
+  },
+  "comment:overrides": "eslint-plugin-react and eslint-plugin-jsx-a11y cap their eslint peer range at ^9, so a plain install fails on eslint 10. Both were checked against v10 rather than assumed: jsx-a11y uses no removed APIs, and react's only unguarded uses are its version-detection path (avoided by pinning settings.react.version — see eslint.config.js) and two rules we do not enable. Stating the claim here keeps `npm ci` working without --legacy-peer-deps. Remove once both publish eslint 10 support.",
+  "overrides": {
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.8.0",
     "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.8.0",
     "prettier": "^3.9.6"
   }

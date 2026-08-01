@@ -1,6 +1,9 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import prettierConfig from 'eslint-config-prettier/flat';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+import react from 'eslint-plugin-react';
+import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
 /**
@@ -46,8 +49,13 @@ export default defineConfig([
     },
   },
 
-  // Frontend: browser globals (window, document, fetch) and JSX syntax.
-  // React-specific plugins are added in Milestone 3, when there is React to lint.
+  // Frontend: browser globals (window, document, fetch), JSX syntax, and the
+  // three React-aware rule sets. All of it is scoped to `client/` — the server
+  // has no JSX and gains nothing but slower lint runs from these plugins.
+  //
+  // The rule sets are composed by spreading each plugin's recommended `rules`
+  // rather than the whole config object, so that everything this block enables
+  // is visible in one place instead of arriving through a merge.
   {
     files: ['client/**/*.{js,jsx}'],
     languageOptions: {
@@ -55,6 +63,45 @@ export default defineConfig([
       parserOptions: {
         ecmaFeatures: { jsx: true },
       },
+    },
+    plugins: {
+      react,
+      'react-hooks': reactHooks,
+      'jsx-a11y': jsxA11y,
+    },
+    settings: {
+      // Pinned, NOT "detect", and this is load-bearing. eslint-plugin-react
+      // 7.37.5 predates ESLint 10 and its version-detection path is the one
+      // place it still calls the removed `context.getFilename()`. Setting
+      // "detect" here crashes the entire lint run. Bump this when React does.
+      react: { version: '19.2' },
+    },
+    rules: {
+      // Correct JSX: no undefined components, no duplicate props, keys in lists.
+      ...react.configs.flat.recommended.rules,
+
+      // Accessibility defects that are visible in the source — a control with
+      // no accessible name, a label pointing at nothing, a click handler on a
+      // div. It cannot audit contrast or focus order; those need a real browser.
+      ...jsxA11y.flatConfigs.recommended.rules,
+
+      // Rules of Hooks. Correctness, not style: a conditionally called hook
+      // breaks the call-order contract React relies on, and a stale dependency
+      // array silently serves outdated values. v7 adds the React Compiler's
+      // purity and immutability checks on top.
+      ...reactHooks.configs.recommended.rules,
+
+      // React 17+ compiles JSX without React needing to be in scope, and
+      // Vite's plugin uses that transform, so neither rule describes reality.
+      'react/react-in-jsx-scope': 'off',
+      'react/jsx-uses-react': 'off',
+
+      // `prop-types` is a runtime validation library we deliberately have not
+      // installed: ADR-002 chose JSDoc over a type system, and every component
+      // here documents its props that way. Switching the rule off is the honest
+      // option — the alternative is a dependency whose checks only fire in
+      // development and which the React team no longer recommends.
+      'react/prop-types': 'off',
     },
   },
 

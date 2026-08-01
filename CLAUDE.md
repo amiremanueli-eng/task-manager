@@ -34,7 +34,9 @@ Functional scope, deliberately minimal and not expected to grow:
 
 ## 2. Architecture
 
-Current state (Milestone 1): scaffolding only, no runtime code.
+Current state (Milestone 3): the React client is complete and interactive, but it is the only
+half that exists. Task state lives in `App.jsx` and dies on reload. The server, and with it all
+persistence, arrives in Milestone 4.
 
 Target architecture:
 
@@ -68,9 +70,37 @@ TaskManager/
 ├── .nvmrc
 ├── README.md
 ├── CLAUDE.md
-├── client/             React frontend  (Milestone 3)
+├── client/             React frontend
+│   ├── index.html          Vite entry point; loads /src/main.jsx as a module
+│   ├── vite.config.js      dev server + build config
+│   └── src/
+│       ├── main.jsx        createRoot + StrictMode, nothing else
+│       ├── App.jsx         sole owner of task and filter state
+│       ├── index.css       the single stylesheet (ADR-010)
+│       ├── components/
+│       │   ├── TaskForm.jsx     controlled add-task form
+│       │   ├── TaskFilters.jsx  search box + status chips, stateless
+│       │   ├── TaskList.jsx     renders rows or the empty state
+│       │   └── TaskItem.jsx     one row; owns its own edit mode
+│       └── lib/
+│           └── tasks.js    pure helpers, no React — the Milestone 5 seam
 └── server/             Express REST API (Milestone 4)
 ```
+
+### Client data flow
+
+State lives in `App.jsx` and moves in one direction: values flow down as props, intent flows back
+up as callbacks. `App` is the nearest common parent of the two components that both need the task
+list — `TaskList` renders it, `TaskFilters` narrows it — so it is the lowest place the state can
+live without being duplicated.
+
+Two things are deliberately _not_ in `App`: the add-form's input value and a row's edit mode.
+Nothing outside those components needs either, so they stay local. The rule in both directions is
+the same — state belongs at the lowest level that can hold it.
+
+`filterTasks` is called during render rather than stored, so there is exactly one source of truth
+for the list. A `visibleTasks` piece of state would be a second copy that can disagree with the
+first.
 
 ---
 
@@ -158,6 +188,67 @@ commit emails in a public repository are scraped.
 
 ---
 
+### ADR-009 — Vite as the client build tool
+
+**Decision:** Vite with `@vitejs/plugin-react`.
+**Alternatives:** Next.js; Parcel; Create React App.
+**Why:** browsers cannot execute JSX, so something must transform it — this is the first real
+build tool in the project, and it arrives now because until Milestone 3 every file was plain
+JavaScript that Node ran directly. Vite serves ES modules to the browser untransformed except for
+JSX, so startup does not degrade as the app grows, and it is React's own current recommendation.
+Next.js was rejected on architectural grounds rather than quality: it provides its own API routes,
+which would compete with the Express server in Milestone 4 for the question "where does backend
+code go?" Parcel is good but has a smaller ecosystem, which matters more when the goal is learning
+and answers need to be findable. Create React App is deprecated and was removed from the React
+docs in 2025.
+**Cost accepted:** one more config file, and a build step between source and browser.
+
+### ADR-010 — Plain CSS in a single stylesheet
+
+**Decision:** one hand-written `client/src/index.css`, imported once in `main.jsx`.
+**Alternatives:** CSS Modules (already supported by Vite); Tailwind; CSS-in-JS.
+**Why:** the entire UI is one screen with roughly a dozen elements. CSS Modules solve name
+collisions, Tailwind solves design-system consistency across many screens, and neither problem
+exists at this size. A light `block__element--modifier` naming convention gets the same
+collision-avoidance by discipline instead of by tooling.
+**Revisit if:** the UI grows past a handful of screens, at which point CSS Modules is the cheapest
+next step — Vite needs no configuration for it, only a file rename.
+
+### ADR-011 — Client state in `useState`, no state library, no persistence yet
+
+**Decision:** task state is `useState` in `App.jsx`, seeded from a module constant.
+**Alternatives:** Redux/Zustand; `localStorage`; waiting for the API before building any UI.
+**Why:** a state library earns its keep when state is shared across distant parts of a large tree;
+here the whole tree is four components deep. `localStorage` was rejected specifically because it
+would be thrown away in Milestone 5 — it is a second persistence mechanism that the API replaces,
+so writing it now means writing code with a known expiry date.
+**Cost accepted, and it is a real one:** a reload discards every change, which looks like a bug to
+anyone who has not read this. The footer in the UI says so explicitly.
+**Consequence:** Milestone 5 replaces `SEED_TASKS` and the four handlers in `App.jsx` with API
+calls. What that migration does _not_ have to disturb: state ownership stays in `App`, the child
+components keep the same props, and every call site keeps the same signature. What it genuinely
+does cost — do not let the paragraph above suggest otherwise — is that the handlers become
+asynchronous, every one of them acquires a failure path, and §4 requires those failures to reach
+the user. That means new state and new UI for loading and error conditions, which is real work
+rather than four function bodies being swapped out.
+
+### ADR-012 — React lint plugins forced onto ESLint 10 via `overrides`
+
+**Decision:** `eslint-plugin-react` and `eslint-plugin-jsx-a11y` are installed against ESLint 10
+despite declaring a peer range that stops at ESLint 9, using an `overrides` block in the root
+`package.json`.
+**Why:** ESLint 10 is already in place from Milestone 1 and downgrading it would be the larger
+regression. Rather than assume the plugins work, both were checked against v10's removed APIs:
+`jsx-a11y` uses none, and `eslint-plugin-react` routes almost everything through a compatibility
+shim that prefers the modern `sourceCode.*` methods. Its only unguarded uses of removed APIs are
+its React-version _detection_ path and two rules that `recommended` does not enable.
+**Consequence, and it is load-bearing:** `settings.react.version` must stay pinned to a literal
+version. Setting it to `'detect'` reaches `context.getFilename()` and crashes the entire lint run.
+`eslint-plugin-react-hooks` needed none of this — v7 supports ESLint 10 directly.
+**Revisit when:** both plugins publish ESLint 10 support; then delete the `overrides` block.
+**Alternative rejected:** `--legacy-peer-deps`, which is a flag every future `npm ci` would have
+to remember. `overrides` states the compatibility claim in the repository instead.
+
 ## 4. Coding conventions
 
 - **Modules:** ES Modules only. Named exports by default; a default export only when a file has
@@ -165,10 +256,22 @@ commit emails in a public repository are scraped.
 - **Formatting:** Prettier is authoritative. 100-column lines, single quotes, semicolons,
   trailing commas, 2-space indent. Never hand-format; run `npm run format`.
 - **Linting:** `npm run lint` must be clean. Prefix intentionally unused identifiers with `_`.
+  The script runs with `--max-warnings 0`, so a warning fails the build exactly like an error.
+  Plain `eslint .` exits 0 on warnings, which would let CI stay green while a backlog of them
+  accumulated — and several of ours (`react-hooks/exhaustive-deps` in particular) report real
+  correctness bugs, not preferences. A warning nobody has to fix is a rule nobody believes. If a
+  rule is not worth failing on, set it to `off` and say why.
 - **Naming:** `camelCase` for variables and functions, `PascalCase` for React components and
   classes, `SCREAMING_SNAKE_CASE` for module-level constants, `kebab-case` for file names —
   except React component files, which are `PascalCase.jsx` to match the component they export.
 - **Comments:** explain _why_, not _what_. The code already says what it does.
+- **React components:** one component per file, default-exported, function declarations rather
+  than arrow constants. Props are documented with a JSDoc `@param` object type — this is what
+  ADR-002 meant by "JSDoc where types genuinely aid comprehension", and it is why
+  `react/prop-types` is switched off rather than satisfied with a dependency.
+- **Accessibility:** every input has a real `<label>`, icon-only controls carry an accessible
+  name, and toggle state is exposed with `aria-pressed`, not colour alone. `eslint-plugin-jsx-a11y`
+  catches the source-visible subset of this; it cannot check contrast or focus order.
 - **Errors:** never swallow an error silently. Server code returns a structured JSON error
   response; client code surfaces a message to the user.
 - **Secrets:** never committed. Configuration comes from environment variables, with a committed
@@ -225,12 +328,17 @@ sentence "if applied, this commit will …".
 
 ```bash
 npm install          # from the repository root — this is what links the workspaces
+npm run dev          # client dev server on http://localhost:5173
+npm run build        # production build into client/dist/
+npm run preview      # serve that build to check it
 npm run lint
 npm run format:check
 ```
 
-There is nothing to start yet. Run instructions for the client and server are added in
-Milestones 3 and 4, and the Docker path in Milestone 8.
+The port is fixed with `strictPort: true` so that Vite fails loudly instead of quietly moving to
+another port, which keeps the URL in these docs the URL actually in use.
+
+Server run instructions arrive in Milestone 4, the Docker path in Milestone 8.
 
 ---
 
@@ -240,8 +348,8 @@ Milestones 3 and 4, and the Docker path in Milestone 8.
 | --- | --------------------------------- | ---------- |
 | 1   | Project initialization            | ✅ Done    |
 | 2   | Git repository, branching model   | ✅ Done    |
-| 3   | React frontend                    | ⬜ Next    |
-| 4   | Express backend                   | ⬜ Planned |
+| 3   | React frontend                    | ✅ Done    |
+| 4   | Express backend                   | ⬜ Next    |
 | 5   | Connect frontend and backend      | ⬜ Planned |
 | 6   | Task CRUD                         | ⬜ Planned |
 | 7   | Automated tests (Jest)            | ⬜ Planned |
@@ -266,11 +374,61 @@ explicit approval.
       variable yet, and a template listing variables nothing consumes is documentation that is
       wrong on the day it is written. It arrives with `PORT` when the server does.
 - [ ] Confirm Docker is installed before Milestone 8 — it was **not** present on 2026-08-01.
-- [ ] Milestone 3: add `eslint-plugin-react`, `eslint-plugin-react-hooks`, and
-      `eslint-plugin-jsx-a11y` to `eslint.config.js` once React code exists.
+- [x] ~~Milestone 3: add the React ESLint plugins.~~ Done — all three are wired into the
+      `client/**` block of `eslint.config.js`. See ADR-012 for the ESLint 10 peer-range problem
+      this ran into, and the constraint it leaves behind.
+- [ ] **Never set `settings.react.version` to `'detect'`** in `eslint.config.js` — it crashes the
+      whole lint run on ESLint 10. Bump the pinned `'19.2'` when React is upgraded. (ADR-012)
+- [ ] Delete the `overrides` block in the root `package.json` once `eslint-plugin-react` and
+      `eslint-plugin-jsx-a11y` declare ESLint 10 support. (ADR-012)
+- [ ] Milestone 5: add a `server.proxy` entry for `/api` to `client/vite.config.js`, then replace
+      `SEED_TASKS` and the four `App.jsx` handlers with API calls. (ADR-011)
 - [ ] Milestone 7: Jest requires explicit ESM configuration — see ADR-003.
+- [ ] Milestone 7: `client/src/lib/tasks.js` is deliberately React-free and is the natural first
+      unit test target — `filterTasks` has query/status branches worth covering.
+- [ ] Milestone 7: no test currently covers the client at all. `TaskItem`'s edit-cancel-rename
+      paths and the empty-title guard in `TaskForm` are the logic most likely to regress silently.
 - [ ] Milestone 10: add `CONTRIBUTING.md` and a pull request template. The branching and commit
       rules in §5 are the source material for both.
+
+### Deferred findings from the Milestone 3 review
+
+Raised during the review of PR #1, triaged as "not now" rather than "not real". Each has a
+milestone where it stops being theoretical.
+
+- [ ] **Milestone 8 — `crypto.randomUUID()` needs a secure context.** `client/src/lib/tasks.js`
+      calls it to mint task ids. It is only defined over HTTPS or on localhost, so it is fine
+      today and throws a `TypeError` the moment the app is served over plain HTTP — `vite --host`
+      to test on a phone, or an HTTP container deployment. The failure surfaces as the Add button
+      silently doing nothing. Milestone 5 dissolves this by giving the server ownership of ids, so
+      the only question is whether the window until then needs a guard.
+- [ ] **Milestone 5 — `createdAt` is written but never read.** Set in `createTask` and on every
+      seed task, then used nowhere. Meanwhile `handleAdd` prepends, so on-screen order is
+      insertion order, not creation order. When the server starts returning lists — very likely
+      oldest-first — the ordering will silently flip. Either sort by it or drop the field.
+
+The four below are accessibility, for Milestone 7 or 13. All four are invisible to
+`eslint-plugin-jsx-a11y`, which only sees what is declared in the source.
+
+- [ ] **Per-row `Edit` and `Delete` buttons carry no task context.** A screen reader user hears
+      "Edit, Delete, Edit, Delete" with no way to tell the rows apart. The rule that checks for
+      accessible names passes, because the buttons do have text — this is precisely the class of
+      defect that needs a human or a browser rather than a linter. `aria-label` fixes it.
+- [ ] **Focus is dropped after delete, save, and cancel.** The focused button unmounts and focus
+      falls back to `<body>`, sending a keyboard user to the top of the document. Delete is the
+      worst case, since there is nothing left to return focus to.
+- [ ] **The remaining-count is never announced.** It updates on every toggle, but without
+      `aria-live` a screen reader user gets no confirmation that checking the box did anything.
+- [ ] **Colour contrast is unverified — not verified-good.** `.chip--active` is white on
+      `#2563eb`, and `--text-muted` carries 13px footer text. Both are plausibly near the 4.5:1
+      AA line, and neither has been measured.
+
+Also deferred, and deliberately not written up above because none has a scheduled trigger:
+`.select()` on opening an edit makes the first keystroke replace the whole title; an in-progress
+edit is destroyed without warning if the row stops matching the filter; the `comment:overrides`
+key in `package.json` duplicates ADR-012 and can drift; a few hardcoded colours bypass the
+`:root` tokens; the `useMemo` in `App.jsx` is ceremony at this list size; titles have no maximum
+length; and deleting a task has no confirmation or undo.
 
 ---
 
