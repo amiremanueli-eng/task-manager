@@ -10,8 +10,10 @@ The business logic is intentionally simple. The engineering around it is not.
 
 ## Status
 
-**Milestone 2 of 13 complete — Git repository and branching model.**
-There is no application code yet; see the [roadmap](#roadmap) below.
+**Milestone 3 of 13 complete — React frontend.**
+The interface is complete and interactive, but it holds its tasks in memory: a page reload
+restores the sample list. There is no server yet, and no persistence. See the
+[roadmap](#roadmap) below.
 
 ## Planned features
 
@@ -25,7 +27,9 @@ There is no application code yet; see the [roadmap](#roadmap) below.
 
 | Layer      | Choice                  | Introduced in |
 | ---------- | ----------------------- | ------------- |
-| Frontend   | React                   | Milestone 3   |
+| Frontend   | React 19                | Milestone 3   |
+| Build tool | Vite 8                  | Milestone 3   |
+| Styling    | Plain CSS               | Milestone 3   |
 | Backend    | Node.js + Express       | Milestone 4   |
 | API style  | REST                    | Milestone 4   |
 | Language   | JavaScript (ES Modules) | Milestone 1   |
@@ -46,7 +50,15 @@ TaskManager/
 ├── .gitattributes      forces LF line endings inside the repository
 ├── .nvmrc              pinned Node.js version
 ├── CLAUDE.md           architecture, decisions, conventions, roadmap
-├── client/             React frontend (Milestone 3)
+├── client/             React frontend
+│   ├── index.html      Vite entry point
+│   ├── vite.config.js  dev server and build configuration
+│   └── src/
+│       ├── main.jsx        mounts React onto #root
+│       ├── App.jsx         owns all task state
+│       ├── index.css       the single stylesheet
+│       ├── components/     TaskForm, TaskFilters, TaskList, TaskItem
+│       └── lib/tasks.js    pure task helpers, no React
 └── server/             Express REST API (Milestone 4)
 ```
 
@@ -83,12 +95,27 @@ The root install is what wires the workspaces together.
 
 Run from the repository root:
 
-| Command                | What it does                                                 |
-| ---------------------- | ------------------------------------------------------------ |
-| `npm run lint`         | Check all workspaces for lint errors                         |
-| `npm run lint:fix`     | Fix the lint errors that can be fixed automatically          |
-| `npm run format`       | Rewrite all files to Prettier style                          |
-| `npm run format:check` | Verify formatting without writing — this is what CI will run |
+| Command                | What it does                                                  |
+| ---------------------- | ------------------------------------------------------------- |
+| `npm run dev`          | Start the client dev server on http://localhost:5173          |
+| `npm run build`        | Build the client for production into `client/dist/`           |
+| `npm run preview`      | Serve the production build locally to check it                |
+| `npm run lint`         | Check all workspaces — warnings fail too (`--max-warnings 0`) |
+| `npm run lint:fix`     | Fix the lint errors that can be fixed automatically           |
+| `npm run format`       | Rewrite all files to Prettier style                           |
+| `npm run format:check` | Verify formatting without writing — this is what CI will run  |
+
+## Running the app
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:5173. Editing a component updates the page instantly without losing
+the state already in it, which is Vite's Fast Refresh at work.
+
+Tasks live in React state only. Adding, editing, completing, deleting, and searching all work,
+but nothing survives a reload — persistence arrives with the API in Milestones 4 and 5.
 
 ## Contributing workflow
 
@@ -120,7 +147,7 @@ Scope is optional: `client`, `server`, `deps`, `docker`.
 
 - [x] 1. Project initialization
 - [x] 2. Git repository and branching model
-- [ ] 3. React frontend
+- [x] 3. React frontend
 - [ ] 4. Express backend
 - [ ] 5. Connect frontend and backend
 - [ ] 6. Task CRUD
